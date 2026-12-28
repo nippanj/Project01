@@ -1,0 +1,10 @@
+
+order_id,product,quantity,unit_price_thb
+ORD-001,Keyboard,2,450
+ORD-002,Mouse,1,250
+ORD-003,USB Cable,-1,120
+ORD-004,Monitor,1,-3500
+ORD-005,,2,500
+ORD-006,Headset,abc,800
+ORD-001,Keyboard,2,450
+ORD-007,Webcam,1.5,900
