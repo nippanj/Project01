@@ -1,4 +1,5 @@
-
+import logging
+logger = logging.getLogger(__name__)
 import pandas as pd
 
 from pathlib import Path
@@ -293,22 +294,28 @@ print("\nSales report saved to:", sales_report_path)
 conn.close()
 
 
+
 def main():
-    # Setup paths
+    logger.info("Pipeline started")
+
     input_path = Path("data/orders.csv")
     output_dir = Path("output")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Extract
     df = extract(input_path)
+    logger.info("Extracted %d records", len(df))
 
     # Validate
     valid_df, invalid_df = validate(df)
 
-    print("\nValidation Summary:")
-    print("Total records:", len(df))
-    print("Valid records:", len(valid_df))
-    print("Invalid records:", len(invalid_df))
+    logger.info("Valid records: %d", len(valid_df))
+
+    if not invalid_df.empty:
+        logger.warning(
+            "Rejected %d invalid records",
+            len(invalid_df)
+        )
 
     invalid_df.to_csv(
         output_dir / "error_report.csv",
@@ -317,18 +324,21 @@ def main():
 
     # Transform
     valid_df = transform(valid_df)
+    logger.info("Data transformation completed")
 
     valid_df.to_csv(
         output_dir / "cleaned_orders.csv",
         index=False
     )
 
-    # Load and generate report
+    # Load
     conn = sqlite3.connect(output_dir / "orders.db")
 
     try:
         load(valid_df, conn)
+        logger.info("Database load completed")
 
+        # Generate report
         sales_report = generate_report(conn)
 
         sales_report.to_csv(
@@ -336,19 +346,30 @@ def main():
             index=False
         )
 
-        print("\nSales Report:")
-        print(sales_report)
-
         total_revenue = sales_report["total_revenue"].sum()
 
-        print(f"\nTotal revenue: {total_revenue:,.2f} THB")
+        logger.info("Total revenue: %,.2f THB".replace(",", ""), total_revenue)
+        logger.info("Sales report generated")
 
     finally:
         conn.close()
+        logger.info("Database connection closed")
 
-    print("\nPipeline completed successfully.")
+    logger.info("Pipeline completed successfully")
+
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S"
+    )
+
     main()
 
+    try:
+        main()
+    except Exception:
+        logger.exception("Pipeline failed")
+        raise SystemExit(1)
