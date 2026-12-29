@@ -15,9 +15,6 @@ def extract(file_path):
     df = pd.read_csv(file_path, dtype=str)
     return df
 
-
-df = extract("data/orders.csv")
-
 def validate(df):
     raw_df = df.copy()
     df = df.copy()
@@ -95,34 +92,6 @@ def validate(df):
 
     return valid_df, invalid_df
 
-valid_df, invalid_df = validate(df)
-
-# Display results
-print("Valid Records:")
-print(valid_df)
-
-print("\nInvalid Records:")
-print(invalid_df)
-
-print("\nValidation Summary:")
-print("Total records:", len(df))
-print("Valid records:", len(valid_df))
-print("Invalid records:", len(invalid_df))
-
-
-
-# Create output directory
-output_dir = Path("output")
-output_dir.mkdir(parents=True, exist_ok=True)
-
-# Export error report
-error_report_path = output_dir / "error_report.csv"
-
-invalid_df.to_csv(error_report_path, index=False)
-
-print("\nError report saved to:", error_report_path)
-
-
 def transform(df):
     df = df.copy()
 
@@ -133,30 +102,6 @@ def transform(df):
     )
 
     return df
-
-
-valid_df = transform(valid_df)
-
-
-print("\nTransformed Data:")
-print(valid_df)
-
-# Calculate summary
-total_revenue = valid_df["total_price_thb"].sum()
-total_quantity = valid_df["quantity"].sum()
-
-print("\nSales Summary:")
-print("Total orders:", len(valid_df))
-print("Total quantity:", total_quantity)
-print(f"Total revenue: {total_revenue:,.2f} THB")
-
-# Export cleaned data
-cleaned_data_path = output_dir / "cleaned_orders.csv"
-
-valid_df.to_csv(cleaned_data_path, index=False)
-
-print("\nCleaned data saved to:", cleaned_data_path)
-
 
 def load(df, conn):
     # Create table
@@ -198,71 +143,6 @@ def load(df, conn):
     conn.executemany(insert_query, records)
     conn.commit()
 
-
-db_path = output_dir / "orders.db"
-conn = sqlite3.connect(db_path)
-
-load(valid_df, conn)
-
-
-conn = sqlite3.connect(db_path)
-
-
-# Create orders table
-conn.execute("""
-    CREATE TABLE IF NOT EXISTS orders (
-        order_id TEXT PRIMARY KEY NOT NULL,
-        product TEXT NOT NULL,
-        quantity INTEGER NOT NULL,
-        unit_price_thb REAL NOT NULL,
-        total_price_thb REAL NOT NULL
-    )
-""")
-
-conn.commit()
-
-
-# Insert records without duplicate order IDs
-insert_query = """
-    INSERT INTO orders (
-        order_id,
-        product,
-        quantity,
-        unit_price_thb,
-        total_price_thb
-    )
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(order_id) DO NOTHING
-"""
-
-records = list(
-    valid_df[
-        [
-            "order_id",
-            "product",
-            "quantity",
-            "unit_price_thb",
-            "total_price_thb"
-        ]
-    ].itertuples(index=False, name=None)
-)
-
-conn.executemany(insert_query, records)
-conn.commit()
-
-
-print("\nData loaded into SQLite successfully.")
-
-# Read data from database
-query = "SELECT * FROM orders"
-
-result = pd.read_sql_query(query, conn)
-
-print("\nDatabase Records:")
-print(result)
-
-
-
 def generate_report(conn):
     sales_query = """
         SELECT
@@ -278,22 +158,6 @@ def generate_report(conn):
     sales_report = pd.read_sql_query(sales_query, conn)
 
     return sales_report
-
-
-sales_report = generate_report(conn)
-
-print("\nSales Report by Product:")
-print(sales_report)
-
-sales_report_path = output_dir / "sales_report.csv"
-
-sales_report.to_csv(sales_report_path, index=False)
-
-print("\nSales report saved to:", sales_report_path)
-
-conn.close()
-
-
 
 def main():
     logger.info("Pipeline started")
@@ -357,16 +221,12 @@ def main():
 
     logger.info("Pipeline completed successfully")
 
-
-
 if __name__ == "__main__":
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s | %(levelname)s | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S"
     )
-
-    main()
 
     try:
         main()
